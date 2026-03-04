@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ovozli Tabrik</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ========== O'ZGARUVCHILAR ========== */
+:root{
+  --bg:#060610;--card:#12122a;
+  --accent:#7c3aed;--accent2:#06b6d4;--accent3:#f59e0b;
+  --text:#f0f0ff;--muted:#6b7280;
+  --border:rgba(124,58,237,.22);--glow:rgba(124,58,237,.4);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* ORB ANIMATSIYALAR */
+.orb{position:fixed;border-radius:50%;filter:blur(90px);opacity:.18;pointer-events:none;animation:drift 15s ease-in-out infinite alternate}
+.o1{width:500px;height:500px;background:var(--accent);top:-180px;left:-130px;animation-delay:0s}
+.o2{width:400px;height:400px;background:var(--accent2);bottom:-110px;right:-90px;animation-delay:-6s}
+.o3{width:300px;height:300px;background:var(--accent3);top:40%;left:25%;animation-delay:-11s}
+@keyframes drift{to{transform:translate(55px,-55px) scale(1.14)}}
+
+/* GRID */
+.grid-lines{position:fixed;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(124,58,237,.04) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(124,58,237,.04) 1px,transparent 1px);
+  background-size:56px 56px}
+
+/* PARTICLE CANVAS */
+#pcanvas{position:fixed;inset:0;pointer-events:none;z-index:0}
+
+/* SPLASH */
+#splash{position:fixed;inset:0;z-index:300;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+  transition:opacity .7s,transform .7s}
+#splash.out{opacity:0;transform:scale(1.07);pointer-events:none}
+.sp-logo{width:90px;height:90px;border-radius:28px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:46px;
+  box-shadow:0 0 70px var(--glow);animation:logoPulse 2.2s ease-in-out infinite}
+@keyframes logoPulse{0%,100%{box-shadow:0 0 45px var(--glow);transform:scale(1)}50%{box-shadow:0 0 100px var(--glow);transform:scale(1.07)}}
+.sp-name{font-size:28px;font-weight:800;background:linear-gradient(135deg,#fff,var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sp-bar-bg{width:200px;height:3px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden}
+.sp-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));
+  border-radius:99px;animation:barLoad 2.2s ease forwards}
+@keyframes barLoad{from{width:0}to{width:100%}}
+
+/* LOADING OVERLAY */
+#lov{position:fixed;inset:0;z-index:200;background:rgba(6,6,16,.94);backdrop-filter:blur(12px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+  opacity:0;pointer-events:none;transition:opacity .35s}
+#lov.show{opacity:1;pointer-events:all}
+.wave{display:flex;align-items:center;gap:6px;height:60px}
+.wb{width:5px;border-radius:99px;background:linear-gradient(180deg,var(--accent2),var(--accent));
+  animation:waveA 1.2s ease-in-out infinite}
+.wb:nth-child(1){height:16px;animation-delay:.0s}.wb:nth-child(2){height:34px;animation-delay:.1s}
+.wb:nth-child(3){height:54px;animation-delay:.2s}.wb:nth-child(4){height:34px;animation-delay:.3s}
+.wb:nth-child(5){height:20px;animation-delay:.4s}.wb:nth-child(6){height:34px;animation-delay:.5s}
+.wb:nth-child(7){height:54px;animation-delay:.4s}.wb:nth-child(8){height:34px;animation-delay:.3s}
+.wb:nth-child(9){height:16px;animation-delay:.2s}
+@keyframes waveA{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+.lov-title{font-size:20px;font-weight:700;background:linear-gradient(135deg,#fff,var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.lov-sub{font-size:13px;color:var(--muted);font-family:'Space Mono',monospace}
+
+/* SUCCESS OVERLAY */
+#sov{position:fixed;inset:0;z-index:200;background:rgba(6,6,16,.95);backdrop-filter:blur(12px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  opacity:0;pointer-events:none;transition:opacity .4s}
+#sov.show{opacity:1;pointer-events:all}
+.sring{width:98px;height:98px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:50px;
+  box-shadow:0 0 70px var(--glow);animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) forwards}
+@keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+.stitle{font-size:24px;font-weight:800}
+.sdesc{font-size:13px;color:var(--muted);text-align:center;max-width:265px;line-height:1.65}
+.sbtn{padding:14px 32px;border-radius:15px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;
+  border:none;cursor:pointer;box-shadow:0 8px 26px rgba(124,58,237,.42);transition:transform .2s}
+.sbtn:active{transform:scale(.96)}
+
+/* TOAST */
+#toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(18px);
+  background:rgba(18,18,42,.97);color:var(--text);padding:14px 24px;border-radius:15px;
+  font-size:14px;font-weight:600;border:1px solid var(--border);
+  opacity:0;transition:all .32s;z-index:400;white-space:nowrap;
+  box-shadow:0 10px 36px rgba(0,0,0,.6);backdrop-filter:blur(12px)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* LAYOUT */
+.app{position:relative;z-index:1;min-height:100vh;padding-bottom:36px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+/* HEADER */
+.hdr{padding:20px 18px 0;display:flex;align-items:center;justify-content:space-between;
+  opacity:0;animation:fadeUp .5s .1s forwards}
+.hdr-left{display:flex;align-items:center;gap:11px}
+.hdr-ic{width:44px;height:44px;border-radius:14px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  box-shadow:0 4px 20px var(--glow)}
+.hdr-n{font-size:17px;font-weight:700}
+.hdr-s{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px}
+.badge{padding:5px 14px;border-radius:99px;background:rgba(124,58,237,.14);
+  border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--accent2);
+  font-family:'Space Mono',monospace;transition:all .4s}
+
+/* USER CARD */
+.ucard{margin:16px;padding:20px;border-radius:22px;
+  background:linear-gradient(135deg,rgba(124,58,237,.14),rgba(6,182,212,.07));
+  border:1px solid var(--border);position:relative;overflow:hidden;
+  opacity:0;animation:fadeUp .5s .25s forwards}
+.ucard::before{content:'';position:absolute;top:-55px;right:-55px;width:140px;height:140px;
+  border-radius:50%;background:radial-gradient(circle,rgba(124,58,237,.28),transparent);pointer-events:none}
+.urow{display:flex;align-items:center;gap:14px}
+.uav{width:56px;height:56px;border-radius:18px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;
+  flex-shrink:0;position:relative}
+.dot{position:absolute;bottom:2px;right:2px;width:12px;height:12px;border-radius:50%;
+  background:#22c55e;border:2px solid var(--bg);animation:blink 2.4s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.un{font-size:17px;font-weight:700}
+.uid{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:3px}
+.ustats{display:flex;gap:10px;margin-top:16px}
+.sp{flex:1;background:rgba(255,255,255,.04);border-radius:13px;padding:10px;text-align:center;
+  border:1px solid rgba(255,255,255,.07);transition:transform .2s,background .2s}
+.sp:active{transform:scale(.94);background:rgba(124,58,237,.2)}
+.sp .sv{font-size:20px;font-weight:800}
+.sp .sl{font-size:10px;color:var(--muted);margin-top:2px;font-family:'Space Mono',monospace}
+.sp.g .sv{color:var(--accent3)}.sp.c .sv{color:var(--accent2)}.sp.p .sv{color:#a78bfa}
+
+/* PREMIUM BANNER */
+.prem{margin:0 16px;padding:17px;border-radius:19px;
+  background:linear-gradient(135deg,rgba(245,158,11,.13),rgba(239,68,68,.09));
+  border:1px solid rgba(245,158,11,.28);
+  display:flex;align-items:center;gap:14px;cursor:pointer;
+  transition:transform .2s;opacity:0;animation:fadeUp .5s .55s forwards}
+.prem:active{transform:scale(.98)}
+.pi{font-size:36px}
+.pt{font-size:14px;font-weight:700;color:var(--accent3)}
+.pd{font-size:11px;color:var(--muted);margin-top:2px}
+.pa{margin-left:auto;color:var(--accent3);font-size:24px;font-weight:300}
+
+/* TABS */
+.tabs{display:flex;gap:8px;margin:18px 16px 0;opacity:0;animation:fadeUp .5s .4s forwards}
+.tab{flex:1;padding:11px;border-radius:13px;background:var(--card);border:1px solid var(--border);
+  color:var(--muted);font-family:'Syne',sans-serif;font-size:13px;font-weight:600;
+  cursor:pointer;transition:all .25s;text-align:center}
+.tab.on{background:rgba(124,58,237,.2);border-color:var(--accent);color:#fff}
+.tp{display:none}.tp.on{display:block}
+
+/* SECTION */
+.sec{padding:0 16px;margin-top:24px;opacity:0;animation:fadeUp .5s ease forwards}
+.sec-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.13em;margin-bottom:13px;font-family:'Space Mono',monospace;
+  display:flex;align-items:center;gap:8px}
+.sec-t::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(124,58,237,.3),transparent)}
+
+/* VOICE CARDS */
+.vgrid{display:flex;flex-direction:column;gap:11px}
+.vc{background:var(--card);border:1px solid var(--border);border-radius:19px;
+  padding:16px;display:flex;align-items:center;gap:14px;cursor:pointer;
+  position:relative;overflow:hidden;transition:transform .2s,border-color .3s,box-shadow .3s}
+.vc::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(124,58,237,.08));opacity:0;transition:opacity .3s}
+.vc:active{transform:scale(.98)}
+.vc:hover::before,.vc.on::before{opacity:1}
+.vc.on{border-color:var(--accent);box-shadow:0 0 30px rgba(124,58,237,.24),inset 0 0 20px rgba(124,58,237,.06)}
+.vi{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.va{background:linear-gradient(135deg,#4f46e5,#7c3aed)}
+.vb{background:linear-gradient(135deg,#db2777,#ec4899)}
+.vc2{background:linear-gradient(135deg,#b45309,#d97706)}
+.vd{background:linear-gradient(135deg,#059669,#10b981)}
+.ve{background:linear-gradient(135deg,#0284c7,#06b6d4)}
+.vn{font-size:14px;font-weight:700}
+.vd2{font-size:11px;color:var(--muted);margin-top:3px}
+.vchk{width:24px;height:24px;border-radius:50%;border:2px solid var(--border);
+  display:flex;align-items:center;justify-content:center;transition:all .3s;flex-shrink:0;margin-left:auto}
+.vc.on .vchk{background:var(--accent);border-color:var(--accent)}
+.vchk svg{width:12px;height:12px;opacity:0;transition:opacity .3s}
+.vc.on .vchk svg{opacity:1}
+
+/* TEXTAREA */
+.taw{position:relative;margin-top:13px}
+.taw textarea{width:100%;background:var(--card);border:1px solid var(--border);border-radius:17px;
+  padding:16px;color:var(--text);font-family:'Syne',sans-serif;font-size:14px;
+  resize:none;outline:none;min-height:130px;transition:border-color .3s,box-shadow .3s;line-height:1.7}
+.taw textarea:focus{border-color:var(--accent);box-shadow:0 0 20px rgba(124,58,237,.15)}
+.taw textarea::placeholder{color:var(--muted)}
+.cc{position:absolute;bottom:13px;right:15px;font-size:10px;color:var(--muted);
+  font-family:'Space Mono',monospace;transition:color .3s}
+.cc.w{color:var(--accent3)}.cc.o{color:#ef4444}
+
+/* GENERATE BTN */
+.gbtn{margin:20px 16px 0;width:calc(100% - 32px);padding:18px;border-radius:18px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:#fff;font-family:'Syne',sans-serif;font-size:16px;font-weight:800;
+  border:none;cursor:pointer;position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:transform .2s,box-shadow .3s;
+  box-shadow:0 10px 34px rgba(124,58,237,.44);letter-spacing:.04em;
+  opacity:0;animation:fadeUp .5s .7s forwards}
+.gbtn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);border-radius:inherit}
+.gbtn::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);animation:shim 3.5s infinite}
+@keyframes shim{to{left:200%}}
+.gbtn:active{transform:scale(.97)}
+.gbtn:hover{box-shadow:0 14px 44px rgba(124,58,237,.62)}
+.gbtn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);transform:scale(0);animation:ripA .6s linear;pointer-events:none}
+@keyframes ripA{to{transform:scale(4);opacity:0}}
+
+/* HISTORY */
+.hlist{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
+.hi{background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:14px 15px;display:flex;align-items:center;gap:12px;
+  opacity:0;transform:translateX(-18px);animation:slideI .4s ease forwards}
+@keyframes slideI{to{opacity:1;transform:translateX(0)}}
+.hi-ic{width:40px;height:40px;border-radius:12px;background:rgba(124,58,237,.14);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.hi-tx{font-size:12px;color:var(--muted);line-height:1.5}
+.hi-mt{font-size:10px;color:var(--muted);margin-top:3px;font-family:'Space Mono',monospace}
+
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+.d1{animation-delay:.45s}.d2{animation-delay:.6s}
+</style>
+</head>
+<body>
+
+<div class="orb o1"></div>
+<div class="orb o2"></div>
+<div class="orb o3"></div>
+<div class="grid-lines"></div>
+<canvas id="pcanvas"></canvas>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="sp-logo">🎙️</div>
+  <div class="sp-name">Ovozli Tabrik</div>
+  <div class="sp-bar-bg"><div class="sp-bar"></div></div>
+</div>
+
+<!-- LOADING -->
+<div id="lov">
+  <div class="wave">
+    <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+    <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+    <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+  </div>
+  <div class="lov-title">Ovoz yaratilmoqda...</div>
+  <div class="lov-sub">Bir necha soniya kuting</div>
+</div>
+
+<!-- SUCCESS -->
+<div id="sov">
+  <div class="sring">&#10003;</div>
+  <div class="stitle">Tabrik Tayyor!</div>
+  <div class="sdesc">Ovozli tabrigingiz yaratildi va Telegram botga yuborildi.</div>
+  <button class="sbtn" onclick="closeSov()">Davom Etish</button>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- APP -->
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-ic">🎙️</div>
+      <div>
+        <div class="hdr-n">Ovozli Tabrik</div>
+        <div class="hdr-s">@OvozliTabrikBot</div>
+      </div>
+    </div>
+    <div class="badge" id="vbadge">FREE</div>
+  </div>
+
+  <!-- USER CARD -->
+  <div class="ucard">
+    <div class="urow">
+      <div class="uav" id="uav">?<div class="dot"></div></div>
+      <div>
+        <div class="un" id="uname">Yuklanmoqda...</div>
+        <div class="uid" id="uid-txt">ID: —</div>
+      </div>
+    </div>
+    <div class="ustats">
+      <div class="sp g"><div class="sv" id="s-cr">3</div><div class="sl">Kredit</div></div>
+      <div class="sp c"><div class="sv" id="s-tot">0</div><div class="sl">Yaratilgan</div></div>
+      <div class="sp p"><div class="sv" id="s-stat">—</div><div class="sl">Status</div></div>
+    </div>
+  </div>
+
+  <!-- PREMIUM -->
+  <div class="prem" onclick="toast('Admin bilan bog\'laning: @admin_username')">
+    <div class="pi">💎</div>
+    <div><div class="pt">Premium Olish</div><div class="pd">Cheksiz tabrik + barcha ovozlar</div></div>
+    <div class="pa">&#8250;</div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab on" onclick="goTab('create',this)">Yaratish</div>
+    <div class="tab" onclick="goTab('hist',this)">Tarix</div>
+  </div>
+
+  <!-- CREATE TAB -->
+  <div id="tp-create" class="tp on">
+    <div class="sec d1">
+      <div class="sec-t">Ovoz Tanlang</div>
+      <div class="vgrid">
+        <div class="vc on" data-v="erkak" onclick="pickV(this)">
+          <div class="vi va">👨</div>
+          <div><div class="vn">Erkak Ovoz</div><div class="vd2">Kuchli va ishonchli</div></div>
+          <div class="vchk"><svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2"><polyline points="2,6 5,9 10,3"/></svg></div>
+        </div>
+        <div class="vc" data-v="ayol" onclick="pickV(this)">
+          <div class="vi vb">👩</div>
+          <div><div class="vn">Ayol Ovoz</div><div class="vd2">Yumshoq va mehribon</div></div>
+          <div class="vchk"><svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2"><polyline points="2,6 5,9 10,3"/></svg></div>
+        </div>
+        <div class="vc" data-v="tarixiy" onclick="pickV(this)">
+          <div class="vi vc2">🕌</div>
+          <div><div class="vn">Tarixiy Uslub</div><div class="vd2">Klassik va ulug'vor</div></div>
+          <div class="vchk"><svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2"><polyline points="2,6 5,9 10,3"/></svg></div>
+        </div>
+        <div class="vc" data-v="hazil" onclick="pickV(this)">
+          <div class="vi vd">😄</div>
+          <div><div class="vn">Hazilkash</div><div class="vd2">Quvnoq va energik</div></div>
+          <div class="vchk"><svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2"><polyline points="2,6 5,9 10,3"/></svg></div>
+        </div>
+        <div class="vc" data-v="romantik" onclick="pickV(this)">
+          <div class="vi ve">💕</div>
+          <div><div class="vn">Romantik</div><div class="vd2">Nozik va his-tuyg'uli</div></div>
+          <div class="vchk"><svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.2"><polyline points="2,6 5,9 10,3"/></svg></div>
+        </div>
+      </div>
+    </div>
+    <div class="sec d2">
+      <div class="sec-t">Tabrik Matni</div>
+      <div class="taw">
+        <textarea id="gtxt" placeholder="Masalan: Tug'ilgan kun bilan! Senga baxt va salomatlik tilayman!" maxlength="500" oninput="updCC(this)"></textarea>
+        <div class="cc" id="cc">0 / 500</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div id="tp-hist" class="tp">
+    <div class="sec d1">
+      <div class="sec-t">So'nggi Tabriklar</div>
+      <div class="hlist" id="hlist">
+        <div style="text-align:center;padding:44px;color:var(--muted);font-size:13px">
+          Hali tabrik yaratilmagan
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUTTON -->
+  <button class="gbtn" id="gbtn" onclick="genVoice(event)">
+    <span>🎙️</span><span>Ovozli Tabrik Yaratish</span>
+  </button>
+
+</div><!-- /app -->
+
+<script>
+// ================================================================
+// MUHIM: PythonAnywhere URL ni shu yerga kiriting!
+// ================================================================
+const API = "https://Hackfollow111.pythonanywhere.com";
+// ================================================================
+
+const tg = window.Telegram?.WebApp;
+let user = {}, selV = 'erkak';
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem('ovoz_h') || '[]'); } catch(e){}
+
+const VN = {erkak:'Erkak',ayol:'Ayol',tarixiy:'Tarixiy',hazil:'Hazilkash',romantik:'Romantik'};
+const VE = {erkak:'👨',ayol:'👩',tarixiy:'🕌',hazil:'😄',romantik:'💕'};
+
+// ── INIT ─────────────────────────────────────────────────────
+function init() {
+  if (tg) {
+    tg.ready(); tg.expand();
+    try { tg.setHeaderColor('#060610'); tg.setBackgroundColor('#060610'); } catch(e){}
+    const u = tg.initDataUnsafe?.user;
+    if (u) { user = u; saveUser(u); }
+  } else {
+    // Dev/brauzer rejimi
+    user = {id: 999999999, first_name:'Demo', last_name:'User', username:'demo'};
+  }
+  updateUI();
+  renderHist();
+  initParticles();
+  setTimeout(() => {
+    document.getElementById('splash').classList.add('out');
+    setTimeout(() => document.getElementById('splash').remove(), 750);
+  }, 2400);
+}
+
+// ── UI ───────────────────────────────────────────────────────
+function updateUI() {
+  const name = (user.first_name||'') + (user.last_name ? ' '+user.last_name : '');
+  document.getElementById('uname').textContent  = name || 'Mehmon';
+  document.getElementById('uid-txt').textContent = 'ID: ' + (user.id || '—');
+  document.getElementById('uav').innerHTML = (name.charAt(0)||'?').toUpperCase() + '<div class="dot"></div>';
+  if (user.id) loadUser(user.id);
+}
+
+// ── API ──────────────────────────────────────────────────────
+async function saveUser(u) {
+  try {
+    await fetch(API + '/api/save_user', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        user_id: u.id, username: u.username||'',
+        first_name: u.first_name||'', last_name: u.last_name||''
+      })
+    });
+  } catch(e) { console.warn('save_user failed'); }
+}
+
+async function loadUser(uid) {
+  try {
+    const r = await fetch(API + '/api/user/' + uid);
+    if (!r.ok) return;
+    const d = await r.json();
+    document.getElementById('s-cr').textContent   = d.credits ?? 3;
+    document.getElementById('s-tot').textContent  = d.total_created ?? 0;
+    document.getElementById('s-stat').textContent = d.is_vip ? 'VIP' : 'FREE';
+    if (d.is_vip) {
+      const b = document.getElementById('vbadge');
+      b.textContent='💎 VIP'; b.style.color='#f59e0b'; b.style.borderColor='rgba(245,158,11,.35)';
+    }
+  } catch(e) {}
+}
+
+// ── VOICE ────────────────────────────────────────────────────
+function pickV(el) {
+  document.querySelectorAll('.vc').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  selV = el.dataset.v;
+  try { tg?.HapticFeedback?.selectionChanged(); } catch(e){}
+}
+
+// ── CHAR COUNT ───────────────────────────────────────────────
+function updCC(el) {
+  const n = el.value.length;
+  const c = document.getElementById('cc');
+  c.textContent = n + ' / 500';
+  c.className = 'cc' + (n > 450 ? (n >= 500 ? ' o' : ' w') : '');
+}
+
+// ── GENERATE ─────────────────────────────────────────────────
+async function genVoice(e) {
+  const btn = document.getElementById('gbtn');
+  // Ripple effect
+  const rp = document.createElement('div'); rp.className = 'rip';
+  const rect = btn.getBoundingClientRect();
+  const sz = Math.max(rect.width, rect.height) * 2;
+  rp.style.cssText = `width:${sz}px;height:${sz}px;left:${e.clientX-rect.left-sz/2}px;top:${e.clientY-rect.top-sz/2}px`;
+  btn.appendChild(rp); setTimeout(() => rp.remove(), 700);
+
+  const txt = document.getElementById('gtxt').value.trim();
+  if (!txt)      { toast('Tabrik matnini kiriting!'); haptic('error'); return; }
+  if (txt.length > 500) { toast('Matn 500 belgidan oshmasin!'); return; }
+  if (!user.id)  { toast('Telegram orqali kiring!'); return; }
+
+  haptic('medium');
+  document.getElementById('lov').classList.add('show');
+  btn.disabled = true;
+
+  try {
+    const r = await fetch(API + '/api/generate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ user_id: user.id, voice: selV, text: txt })
+    });
+    const d = await r.json();
+    document.getElementById('lov').classList.remove('show');
+
+    if (d.success) {
+      addHist(txt, selV);
+      haptic('success');
+      document.getElementById('sov').classList.add('show');
+      document.getElementById('gtxt').value = '';
+      updCC(document.getElementById('gtxt'));
+      loadUser(user.id);
+    } else {
+      toast(d.message || 'Xatolik yuz berdi!');
+      haptic('error');
+    }
+  } catch(err) {
+    document.getElementById('lov').classList.remove('show');
+    toast('Server bilan ulanishda xatolik!');
+  }
+  btn.disabled = false;
+}
+
+function closeSov() { document.getElementById('sov').classList.remove('show'); }
+
+// ── HISTORY ──────────────────────────────────────────────────
+function addHist(txt, v) {
+  hist.unshift({t: txt.substring(0,78)+(txt.length>78?'...':''), v, ts: Date.now()});
+  if (hist.length > 30) hist.pop();
+  try { localStorage.setItem('ovoz_h', JSON.stringify(hist)); } catch(e){}
+  renderHist();
+}
+
+function ago(ts) {
+  const s = (Date.now()-ts)/1000;
+  if (s < 60)    return 'Hozirgina';
+  if (s < 3600)  return Math.floor(s/60)+' daqiqa oldin';
+  if (s < 86400) return Math.floor(s/3600)+' soat oldin';
+  return Math.floor(s/86400)+' kun oldin';
+}
+
+function renderHist() {
+  const el = document.getElementById('hlist');
+  if (!hist.length) {
+    el.innerHTML = '<div style="text-align:center;padding:44px;color:var(--muted);font-size:13px">Hali tabrik yaratilmagan</div>';
+    return;
+  }
+  el.innerHTML = hist.map((h,i) => `
+    <div class="hi" style="animation-delay:${i*.065}s">
+      <div class="hi-ic">${VE[h.v]||'🎙️'}</div>
+      <div>
+        <div class="hi-tx">${h.t}</div>
+        <div class="hi-mt">${VN[h.v]||h.v} · ${ago(h.ts)}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── TABS ─────────────────────────────────────────────────────
+function goTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  el.classList.add('on');
+  document.querySelectorAll('.tp').forEach(p => p.classList.remove('on'));
+  document.getElementById('tp-'+id).classList.add('on');
+  try { tg?.HapticFeedback?.selectionChanged(); } catch(e){}
+}
+
+// ── TOAST ────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ── HAPTIC ───────────────────────────────────────────────────
+function haptic(type) {
+  try {
+    if (type === 'error' || type === 'success')
+      tg?.HapticFeedback?.notificationOccurred(type);
+    else
+      tg?.HapticFeedback?.impactOccurred(type);
+  } catch(e){}
+}
+
+// ── PARTICLES ────────────────────────────────────────────────
+function initParticles() {
+  const cv = document.getElementById('pcanvas');
+  const cx = cv.getContext('2d');
+  let W, H;
+  const resize = () => { cv.width = W = innerWidth; cv.height = H = innerHeight; };
+  resize(); addEventListener('resize', resize);
+
+  const pts = Array.from({length:40}, () => ({
+    x: Math.random() * innerWidth,
+    y: Math.random() * innerHeight,
+    r: Math.random() * 1.5 + .3,
+    vx: (Math.random()-.5) * .3,
+    vy: (Math.random()-.5) * .3,
+    a: Math.random() * .5 + .1
+  }));
+
+  (function draw() {
+    cx.clearRect(0,0,W,H);
+    pts.forEach(p => {
+      cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle = `rgba(124,58,237,${p.a})`; cx.fill();
+      p.x += p.vx; p.y += p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+    });
+    requestAnimationFrame(draw);
+  })();
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
